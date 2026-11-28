@@ -1,10 +1,19 @@
-type Page = "dashboard" | "logs" | "aging" | "resolve";
+import type { ReactNode } from "react";
+import {
+  LayoutDashboard,
+  ScrollText,
+  Clock,
+  Wrench,
+  ShieldCheck,
+} from "lucide-react";
 
-const NAV_ITEMS: { key: Page; label: string; icon: string }[] = [
-  { key: "dashboard", label: "Dashboard", icon: "📊" },
-  { key: "logs",      label: "Integration Logs", icon: "📋" },
-  { key: "aging",     label: "Collections Aging", icon: "💰" },
-  { key: "resolve",   label: "Manual Resolution", icon: "🔧" },
+export type Page = "dashboard" | "logs" | "aging" | "resolve";
+
+const NAV_ITEMS: { key: Page; label: string; icon: typeof LayoutDashboard }[] = [
+  { key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { key: "logs", label: "Integration Logs", icon: ScrollText },
+  { key: "aging", label: "Collections Aging", icon: Clock },
+  { key: "resolve", label: "Manual Resolution", icon: Wrench },
 ];
 
 export default function Layout({
@@ -13,63 +22,97 @@ export default function Layout({
   onNavigate,
   health,
 }: {
-  children: React.ReactNode;
+  children: ReactNode;
   currentPage: Page;
   onNavigate: (p: Page) => void;
   health: string;
 }) {
-  return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Top bar */}
-      <header className="border-b border-gray-200 bg-white shadow-sm">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-3">
-            <h1 className="text-xl font-bold text-gray-800">
-              Complyance
-            </h1>
-            <span className="text-xs text-gray-400">
-              HubSpot ↔ Zoho Books
-            </span>
-          </div>
-          <span
-            className={`rounded-full px-3 py-1 text-xs font-medium ${
-              health === "ok"
-                ? "bg-green-100 text-green-800"
-                : "bg-red-100 text-red-800"
-            }`}
-          >
-            API: {health}
-          </span>
-        </div>
-      </header>
+  const isOnline = health === "ok";
 
-      <div className="mx-auto flex max-w-7xl">
-        {/* Sidebar */}
-        <nav className="w-56 shrink-0 border-r border-gray-200 bg-white">
-          <ul className="py-4">
-            {NAV_ITEMS.map(({ key, label, icon }) => (
-              <li key={key}>
-                <button
-                  onClick={() => onNavigate(key)}
-                  className={`flex w-full items-center gap-2 px-4 py-2.5 text-sm transition ${
-                    currentPage === key
-                      ? "bg-blue-50 font-semibold text-blue-700 border-r-2 border-blue-600"
-                      : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+  return (
+    <div className="flex min-h-screen bg-slate-50 text-slate-900">
+      {/* Deep Slate Sidebar */}
+      <aside className="flex w-64 shrink-0 flex-col bg-[#0F172A] text-slate-300">
+        {/* Brand */}
+        <div className="flex items-center gap-3 border-b border-slate-800 px-5 py-5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500/20 text-indigo-400 ring-1 ring-indigo-400/30">
+            <ShieldCheck className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="text-sm font-semibold tracking-tight text-white">
+              Complyance
+            </div>
+            <div className="text-[11px] text-slate-400">
+              HubSpot ↔ Zoho Books
+            </div>
+          </div>
+        </div>
+
+        {/* Navigation */}
+        <nav className="flex-1 space-y-1 px-3 py-4">
+          {NAV_ITEMS.map(({ key, label, icon: Icon }) => {
+            const active = currentPage === key;
+            return (
+              <button
+                key={key}
+                onClick={() => onNavigate(key)}
+                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                  active
+                    ? "bg-indigo-500/15 text-white ring-1 ring-inset ring-indigo-400/25"
+                    : "text-slate-400 hover:bg-slate-800/70 hover:text-slate-100"
+                }`}
+              >
+                <Icon
+                  className={`h-4 w-4 ${
+                    active ? "text-indigo-400" : "text-slate-500"
                   }`}
-                >
-                  <span>{icon}</span>
-                  {label}
-                </button>
-              </li>
-            ))}
-          </ul>
+                />
+                <span>{label}</span>
+              </button>
+            );
+          })}
         </nav>
 
-        {/* Main content */}
-        <main className="flex-1 p-6">{children}</main>
+        {/* Live Connection Status */}
+        <div className="border-t border-slate-800 p-4">
+          <div className="rounded-lg bg-slate-900/80 p-3 ring-1 ring-slate-800">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-300">Live Connectors</span>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                  isOnline
+                    ? "bg-emerald-500/15 text-emerald-400"
+                    : "bg-rose-500/15 text-rose-400"
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    isOnline ? "bg-emerald-400 animate-pulse" : "bg-rose-400"
+                  }`}
+                />
+                {isOnline ? "Connected" : health}
+              </span>
+            </div>
+            <div className="mt-2.5 space-y-1.5 text-[11px] text-slate-400">
+              <div className="flex items-center justify-between">
+                <span>HubSpot CRM</span>
+                <span className="text-slate-300">v3 API</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span>Zoho Books UAE</span>
+                <span className="text-slate-300">AED · 5% VAT</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <main className="mx-auto w-full max-w-7xl flex-1 p-6 lg:p-8">
+          {children}
+        </main>
       </div>
     </div>
   );
 }
-
-export type { Page };
