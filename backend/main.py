@@ -13,19 +13,24 @@ Endpoints
 """
 
 import logging
+import os
+from pathlib import Path as FilePath
 from typing import Optional
 
-from fastapi import FastAPI, Depends, Query, Path
+from fastapi import FastAPI, Depends, Query, Path, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
-from backend.database import create_all_tables, get_db
+from backend.database import create_all_tables, get_db, SessionLocal
 from backend.models import IntegrationLog, DealSyncState, InvoiceCache
 from backend.clients.hubspot import HubSpotClient
 from backend.clients.zoho import ZohoBooksClient
 from backend.sync.forward_sync import run_forward_sync
 from backend.sync.reverse_sync import run_reverse_sync
 from backend.sync.scheduler import start_scheduler, stop_scheduler
+from backend.seed_data import seed_database
 
 # ── Logging ───────────────────────────────────────────────────
 
@@ -62,6 +67,19 @@ def on_startup():
     global hubspot_client, zoho_client
     logger.info("Creating database tables…")
     create_all_tables()
+
+    # Auto-seed if database is empty (useful for ephemeral Render free tier)
+    db = SessionLocal()
+    try:
+        if db.query(DealSyncState).count() == 0:
+            logger.info("Database is empty — seeding 20 realistic deals…")
+            db.close()
+            seed_database()
+        else:
+            db.close()
+    except Exception as e:
+        logger.warning("Auto-seed check skipped: %s", e)
+
     logger.info("Initializing API clients…")
     hubspot_client = HubSpotClient()
     zoho_client = ZohoBooksClient()
@@ -250,3 +268,23 @@ def get_logs(
             for log in logs
         ],
     }
+
+
+# ── Static Frontend (Single-Service Render Deployment) ────────
+
+FRONTEND_DIST = FilePath(__file__).resolve().parent.parent / "frontend" / "dist"
+if FRONTEND_DIST.exists():
+    assets_dir = FRONTEND_DIST / "assets"
+    if assets_dir.exists():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa(full_path: str):
+        """Serve compiled React SPA without shadowing API or docs routes."""
+        if full_path.startswith(("api/", "setup/", "health", "docs", "redoc", "openapi.json")):
+            raise HTTPException(status_code=404, detail="Not found")
+        target = FRONTEND_DIST / full_path
+        if full_path and target.is_file():
+            return FileResponse(str(target))
+        return FileResponse(str(FRONTEND_DIST / "index.html"))
+

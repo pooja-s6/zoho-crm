@@ -215,7 +215,6 @@ def create_sales_order(
 
     payload = {
         "customer_id": zoho_contact_id,
-        "salesorder_number": f"SO-HS-{deal_id}",
         "reference_number": f"HS-DEAL-{deal_id}",
         "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
         "line_items": line_items,
