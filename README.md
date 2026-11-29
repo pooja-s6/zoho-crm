@@ -5,7 +5,12 @@
 A production-grade, bidirectional integration between **HubSpot CRM** and **Zoho Books (UAE)** built without no-code connectors (no Zapier/Make/n8n). When a deal moves to **Closed Won** in HubSpot, the middleware matches or creates the customer in Zoho Books, generates a **Sales Order**, splits it into **three milestone tax invoices (50% / 30% / 20%)**, and continuously syncs payment, overdue, and collection metrics back to HubSpot.
 
 - **Live Deployment:** https://zoho-crm-8vx1.onrender.com
-- **Reviewer Access:** Protected by HMAC-SHA256 Bearer session authentication (`POST /api/auth/login`). Use the reviewer credentials provided in the submission email.
+
+> [!IMPORTANT]
+> **Reviewer Login Credentials**
+> - **URL:** https://zoho-crm-8vx1.onrender.com
+> - **Email:** `complyance@admin.com`
+> - **Password:** `admin123`
 
 ---
 
