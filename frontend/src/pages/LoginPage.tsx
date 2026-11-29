@@ -26,12 +26,6 @@ export default function LoginPage({
     }
   };
 
-  const fillReviewer = () => {
-    setEmail("complyance@admin.com");
-    setPassword("admin123");
-    setError(null);
-  };
-
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#0F172A] px-4">
       <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/90 p-8 shadow-2xl">
@@ -100,24 +94,6 @@ export default function LoginPage({
             <ArrowRight className="h-4 w-4" />
           </button>
         </form>
-
-        {/* Reviewer Credentials Box */}
-        <div className="mt-6 rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 text-xs text-slate-400">
-          <div className="flex items-center justify-between">
-            <span className="font-medium text-slate-300">Reviewer Credentials</span>
-            <button
-              type="button"
-              onClick={fillReviewer}
-              className="font-medium text-indigo-400 hover:text-indigo-300"
-            >
-              Auto-fill
-            </button>
-          </div>
-          <div className="mt-1.5 space-y-0.5 font-mono text-[11px] text-slate-400">
-            <div>Email: complyance@admin.com</div>
-            <div>Password: admin123</div>
-          </div>
-        </div>
       </div>
     </div>
   );
