@@ -5,6 +5,7 @@ import {
   Clock,
   Wrench,
   ShieldCheck,
+  LogOut,
 } from "lucide-react";
 
 export type Page = "dashboard" | "logs" | "aging" | "resolve";
@@ -21,11 +22,15 @@ export default function Layout({
   currentPage,
   onNavigate,
   health,
+  userEmail,
+  onLogout,
 }: {
   children: ReactNode;
   currentPage: Page;
   onNavigate: (p: Page) => void;
   health: string;
+  userEmail: string;
+  onLogout: () => void;
 }) {
   const isOnline = health === "ok";
 
@@ -103,6 +108,20 @@ export default function Layout({
                 <span className="text-slate-300">AED · 5% VAT</span>
               </div>
             </div>
+          </div>
+
+          <div className="mt-3 flex items-center justify-between px-1 text-xs">
+            <span className="truncate text-slate-400" title={userEmail}>
+              {userEmail}
+            </span>
+            <button
+              onClick={onLogout}
+              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+              title="Sign out"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign out
+            </button>
           </div>
         </div>
       </aside>

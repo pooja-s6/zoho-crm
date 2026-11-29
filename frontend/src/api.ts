@@ -83,16 +83,65 @@ export interface PropertySetupResult {
   properties: Record<string, string>;
 }
 
-// ── Fetchers ─────────────────────────────────────────────────
+// ── Auth & Fetchers ──────────────────────────────────────────
+
+const TOKEN_KEY = "complyance_token";
+
+export function getStoredToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function clearStoredToken(): void {
+  localStorage.removeItem(TOKEN_KEY);
+}
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const resp = await fetch(`${BASE}${url}`, init);
-  if (!resp.ok) throw new Error(`${resp.status} ${resp.statusText}`);
+  const token = getStoredToken();
+  const headers: Record<string, string> = {
+    ...(init?.headers as Record<string, string>),
+  };
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  const resp = await fetch(`${BASE}${url}`, { ...init, headers });
+  if (resp.status === 401) {
+    clearStoredToken();
+  }
+  if (!resp.ok) {
+    let detail = `${resp.status} ${resp.statusText}`;
+    try {
+      const errBody = await resp.json();
+      if (errBody?.detail) detail = errBody.detail;
+    } catch {
+      // ignore
+    }
+    throw new Error(detail);
+  }
   return resp.json();
 }
 
 export const api = {
   health: () => fetchJson<{ status: string }>("/health"),
+
+  login: async (email: string, password: string) => {
+    const res = await fetchJson<{ access_token: string; email: string }>(
+      "/api/auth/login",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      }
+    );
+    localStorage.setItem(TOKEN_KEY, res.access_token);
+    return res;
+  },
+
+  me: () => fetchJson<{ email: string }>("/api/auth/me"),
+
+  logout: () => {
+    clearStoredToken();
+  },
 
   // Logs
   getLogs: (params?: { service?: string; deal_id?: string; limit?: number; offset?: number }) => {

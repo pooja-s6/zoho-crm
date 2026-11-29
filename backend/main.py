@@ -17,12 +17,14 @@ import os
 from pathlib import Path as FilePath
 from typing import Optional
 
-from fastapi import FastAPI, Depends, Query, Path, HTTPException
+from fastapi import FastAPI, Depends, Query, Path, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from backend.auth import authenticate_user, create_access_token, require_auth
 from backend.database import create_all_tables, get_db, SessionLocal
 from backend.models import IntegrationLog, DealSyncState, InvoiceCache
 from backend.clients.hubspot import HubSpotClient
@@ -105,10 +107,35 @@ def health():
     return {"status": "ok"}
 
 
+# ── Auth ──────────────────────────────────────────────────────
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+@app.post("/api/auth/login")
+def login(body: LoginRequest):
+    """Authenticate reviewer/admin and return a signed Bearer session token."""
+    if not authenticate_user(body.email, body.password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password",
+        )
+    token = create_access_token(body.email.strip().lower())
+    return {"access_token": token, "token_type": "bearer", "email": body.email.strip().lower()}
+
+
+@app.get("/api/auth/me")
+def get_me(user_email: str = Depends(require_auth)):
+    """Verify current session token."""
+    return {"email": user_email}
+
+
 # ── Setup ─────────────────────────────────────────────────────
 
 @app.post("/setup/hubspot-properties")
-def setup_hubspot_properties():
+def setup_hubspot_properties(_user: str = Depends(require_auth)):
     """Idempotently create the 10 custom HubSpot Deal fields."""
     results = hubspot_client.ensure_custom_properties()  # type: ignore
     return {"properties": results}
@@ -117,7 +144,7 @@ def setup_hubspot_properties():
 # ── Sync Triggers ─────────────────────────────────────────────
 
 @app.post("/api/sync/forward")
-def trigger_forward_sync():
+def trigger_forward_sync(_user: str = Depends(require_auth)):
     """
     Manually trigger a forward sync cycle:
     discover Closed Won deals → match customer → create SO → create invoices.
@@ -127,7 +154,7 @@ def trigger_forward_sync():
 
 
 @app.post("/api/sync/reverse")
-def trigger_reverse_sync():
+def trigger_reverse_sync(_user: str = Depends(require_auth)):
     """
     Manually trigger a reverse sync cycle:
     refresh invoice payments from Zoho → update HubSpot collection fields.
@@ -140,6 +167,7 @@ def trigger_reverse_sync():
 
 @app.get("/api/sync/status")
 def sync_status(
+    _user: str = Depends(require_auth),
     db: Session = Depends(get_db),
     status: Optional[str] = Query(None, description="Filter by sync status"),
     limit: int = Query(50, ge=1, le=500),
@@ -184,6 +212,7 @@ def sync_status(
 @app.get("/api/deals/{deal_id}")
 def get_deal_detail(
     deal_id: str = Path(description="HubSpot deal ID"),
+    _user: str = Depends(require_auth),
     db: Session = Depends(get_db),
 ):
     """Detailed sync state + invoices for a single deal."""
@@ -228,6 +257,7 @@ def get_deal_detail(
 
 @app.get("/api/logs")
 def get_logs(
+    _user: str = Depends(require_auth),
     db: Session = Depends(get_db),
     service: Optional[str] = Query(None, description="Filter by service: 'zoho' or 'hubspot'"),
     deal_id: Optional[str] = Query(None, description="Filter by HubSpot deal ID"),
